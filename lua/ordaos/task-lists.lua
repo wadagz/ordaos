@@ -76,7 +76,7 @@ end
 local function get_list_marker_node(list_item_node)
   local query = vim.treesitter.query.parse('markdown', [[
     ; query
-    [(list_marker_minus) (list_marker_plus) (list_marker_star)] @list_marker
+    [(list_marker_minus) (list_marker_plus) (list_marker_star) (list_marker_dot)] @list_marker
   ]])
 
   local list_marker_node = nil
@@ -87,6 +87,78 @@ local function get_list_marker_node(list_item_node)
   end
 
   return list_marker_node
+end
+
+---Finds any integer number inside the provided string
+---and increments its value by 1.
+---@param input_string string
+---@return string
+local function increment_numbers(input_string)
+  local result = input_string:gsub("%d+", function(number)
+    return tonumber(number) + 1
+  end)
+
+  return result
+end
+
+---Updates numbers for the affected dot markers in a numbered list and returns
+---the corresponding dot marker text for the new dot marker to insert.
+---@param list_item_node TSNode
+---@param direction 'above' | 'below'
+---@return string list_marker_dot_text Dot marker text with updated number
+local function update_ordered_list_numbers(list_item_node, direction)
+  local curr_list_marker_dot_node = list_item_node:child(0)
+  local s_r, _, e_r, e_c = curr_list_marker_dot_node:range()
+  local curr_dot_marker_text = vim.api.nvim_buf_get_text(
+    vim.api.nvim_get_current_buf(),
+    s_r,
+    0,
+    e_r,
+    e_c,
+    {}
+  )[1]
+
+  local new_dot_marker_text = ''
+  if direction == 'below' then
+    new_dot_marker_text = increment_numbers(curr_dot_marker_text)
+  elseif direction == 'above' then
+    new_dot_marker_text = curr_dot_marker_text
+    curr_dot_marker_text = increment_numbers(curr_dot_marker_text)
+  end
+
+  local node = nil
+  if direction == 'below' then
+    node = list_item_node:next_sibling()
+  elseif direction == 'above' then
+    node = list_item_node
+  end
+
+  while node do
+    local list_marker_dot_node = node:child(0)
+    local start_row, start_col, end_row, end_col = list_marker_dot_node:range()
+    local dot_marker_text = vim.api.nvim_buf_get_text(
+      0,
+      start_row,
+      0,
+      end_row,
+      end_col,
+      {}
+    )[1]
+
+    dot_marker_text = increment_numbers(dot_marker_text)
+    vim.api.nvim_buf_set_text(
+      0,
+      start_row,
+      start_col,
+      end_row,
+      end_col,
+      { dot_marker_text }
+    )
+
+    node = node:next_sibling()
+  end
+
+  return new_dot_marker_text
 end
 
 ---@param direction 'above' | 'below'
@@ -116,13 +188,16 @@ local function insert_new_list_item(direction)
     {}
   )[1]
 
+  if list_marker_node:type() == 'list_marker_dot' then
+    list_marker_text = update_ordered_list_numbers(list_item_node, direction)
+  end
+
   local task_marker_node = has_task_marker_child(list_item_node)
   if task_marker_node then
     list_marker_text = list_marker_text .. '[ ]' .. ' '
   end
 
   list_marker_text = list_marker_text .. ' '
-
 
   if direction == 'above' then
     vim.cmd("normal! O")
