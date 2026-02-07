@@ -16,6 +16,7 @@ local function is_list_item()
   return node
 end
 
+---@param list_item_node TSNode
 ---@return TSNode | nil
 local function has_task_marker_child(list_item_node)
   local query = vim.treesitter.query.parse('markdown', [[
@@ -35,6 +36,7 @@ local function has_task_marker_child(list_item_node)
   return task_node
 end
 
+---@param task_marker_node TSNode
 local function toggle_task_replace_text(task_marker_node)
   local type = task_marker_node:type()
   local start_row, start_col, end_row, end_col = task_marker_node:range()
@@ -69,6 +71,7 @@ local function toggle_task()
   end
 end
 
+---@param list_item_node TSNode
 ---@return TSNode | nil
 local function get_list_marker_node(list_item_node)
   local query = vim.treesitter.query.parse('markdown', [[
@@ -86,22 +89,23 @@ local function get_list_marker_node(list_item_node)
   return list_marker_node
 end
 
+---@param direction 'above' | 'below'
+---@return boolean
 local function insert_new_list_item(direction)
   local list_item_node = is_list_item()
 
   if not list_item_node then
-    return
+    return false
   end
 
   local list_marker_node = get_list_marker_node(list_item_node)
 
   if not list_marker_node then
-    print('No list marker found')
-    return
+    return false
   end
 
 
-  local start_row, start_col, end_row, end_col = list_marker_node:range()
+  local start_row, _, end_row, end_col = list_marker_node:range()
 
   local list_marker_text = vim.api.nvim_buf_get_text(
     vim.api.nvim_get_current_buf(),
@@ -112,26 +116,44 @@ local function insert_new_list_item(direction)
     {}
   )[1]
 
+  local task_marker_node = has_task_marker_child(list_item_node)
+  if task_marker_node then
+    list_marker_text = list_marker_text .. '[ ]' .. ' '
+  end
+
+  list_marker_text = list_marker_text .. ' '
+
+
   if direction == 'above' then
     vim.cmd("normal! O")
   else
     vim.cmd("normal! o")
   end
 
-  vim.api.nvim_paste(list_marker_text .. ' ', false, -1)
-  vim.cmd('normal A')
+  vim.api.nvim_paste(list_marker_text, false, -1)
+  vim.cmd('normal $')
   vim.cmd('startinsert')
+
+  return true
 end
 
 local function insert_new_list_item_above()
-  insert_new_list_item('above')
+  local success = insert_new_list_item('above')
+  if not success then
+    vim.cmd('normal! O')
+    vim.cmd('startinsert')
+  end
 end
 
 local function insert_new_list_item_below()
-  insert_new_list_item('below')
+  local success = insert_new_list_item('below')
+  if not success then
+    vim.cmd('normal! o')
+    vim.cmd('startinsert')
+  end
 end
 
-vim.keymap.set('n', '<leader>a', ':source /home/wada/projects/ordaos/lua/ordaos/test.lua<CR>', { noremap = true, buffer = false})
+vim.keymap.set('n', '<leader>a', ':source /home/wada/projects/ordaos/lua/ordaos/task-lists.lua<CR>', { noremap = true, buffer = false})
 vim.keymap.set('n', '<leader>x', toggle_task, { noremap = true, buffer = true})
 vim.keymap.set('n', 'o', insert_new_list_item_below, { noremap = true, buffer = true})
 vim.keymap.set('n', 'O', insert_new_list_item_above, { noremap = true, buffer = true})
