@@ -236,7 +236,18 @@ local function insert_new_list_item_below()
   end
 end
 
+local function remove_element_from_ordered_list()
+  local list_item_node = is_list_item()
+  if not list_item_node then
+    vim.cmd('delete')
+    return
+  end
+  update_ordered_list_numbers(list_item_node, 'remove')
+  vim.cmd('delete')
+end
+
 vim.keymap.set('n', '<leader>a', ':source /home/wada/projects/ordaos/lua/ordaos/task-lists.lua<CR>', { noremap = true, buffer = false})
 vim.keymap.set('n', '<leader>x', toggle_task, { noremap = true, buffer = true})
 vim.keymap.set('n', 'o', insert_new_list_item_below, { noremap = true, buffer = true})
 vim.keymap.set('n', 'O', insert_new_list_item_above, { noremap = true, buffer = true})
+vim.keymap.set('n', 'dd', remove_element_from_ordered_list, { noremap = true, buffer = true})
