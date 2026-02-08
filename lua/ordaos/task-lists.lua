@@ -207,7 +207,7 @@ local function insert_new_list_item(direction)
 
   list_marker_text = list_marker_text .. ' '
 
-  if direction == 'above' then
+  if direction == 'insert_above' then
     vim.cmd("normal! O")
   else
     vim.cmd("normal! o")
@@ -221,7 +221,7 @@ local function insert_new_list_item(direction)
 end
 
 local function insert_new_list_item_above()
-  local success = insert_new_list_item('above')
+  local success = insert_new_list_item('insert_above')
   if not success then
     vim.cmd('normal! O')
     vim.cmd('startinsert')
@@ -229,7 +229,7 @@ local function insert_new_list_item_above()
 end
 
 local function insert_new_list_item_below()
-  local success = insert_new_list_item('below')
+  local success = insert_new_list_item('insert_below')
   if not success then
     vim.cmd('normal! o')
     vim.cmd('startinsert')
