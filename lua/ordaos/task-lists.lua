@@ -90,12 +90,13 @@ local function get_list_marker_node(list_item_node)
 end
 
 ---Finds any integer number inside the provided string
----and increments its value by 1.
+---and updates its value by adding the value provided.
 ---@param input_string string
+---@param value integer
 ---@return string
-local function increment_numbers(input_string)
+local function update_numbers(input_string, value)
   local result = input_string:gsub("%d+", function(number)
-    return tonumber(number) + 1
+    return tonumber(number) + value
   end)
 
   return result
@@ -104,9 +105,9 @@ end
 ---Updates numbers for the affected dot markers in a numbered list and returns
 ---the corresponding dot marker text for the new dot marker to insert.
 ---@param list_item_node TSNode
----@param direction 'above' | 'below'
----@return string list_marker_dot_text Dot marker text with updated number
-local function update_ordered_list_numbers(list_item_node, direction)
+---@param operation 'insert_above' | 'insert_below' | 'remove'
+---@return string list_marker_dot_text Dot marker text with updated number if operation was insertion.
+local function update_ordered_list_numbers(list_item_node, operation)
   local curr_list_marker_dot_node = list_item_node:child(0)
   local s_r, _, e_r, e_c = curr_list_marker_dot_node:range()
   local curr_dot_marker_text = vim.api.nvim_buf_get_text(
@@ -119,18 +120,20 @@ local function update_ordered_list_numbers(list_item_node, direction)
   )[1]
 
   local new_dot_marker_text = ''
-  if direction == 'below' then
-    new_dot_marker_text = increment_numbers(curr_dot_marker_text)
-  elseif direction == 'above' then
+  if operation == 'insert_below' then
+    new_dot_marker_text = update_numbers(curr_dot_marker_text, 1)
+  elseif operation == 'insert_above' then
     new_dot_marker_text = curr_dot_marker_text
-    curr_dot_marker_text = increment_numbers(curr_dot_marker_text)
+    curr_dot_marker_text = update_numbers(curr_dot_marker_text, 1)
   end
 
   local node = nil
-  if direction == 'below' then
+  if operation == 'insert_below' then
     node = list_item_node:next_sibling()
-  elseif direction == 'above' then
+  elseif operation == 'insert_above' then
     node = list_item_node
+  elseif operation == 'remove' then
+    node = list_item_node:next_sibling()
   end
 
   while node do
@@ -145,7 +148,12 @@ local function update_ordered_list_numbers(list_item_node, direction)
       {}
     )[1]
 
-    dot_marker_text = increment_numbers(dot_marker_text)
+    if operation == 'insert_below' or operation == 'insert_above' then
+      dot_marker_text = update_numbers(dot_marker_text, 1)
+    elseif operation == 'remove' then
+      dot_marker_text = update_numbers(dot_marker_text, -1)
+    end
+
     vim.api.nvim_buf_set_text(
       0,
       start_row,
@@ -161,7 +169,7 @@ local function update_ordered_list_numbers(list_item_node, direction)
   return new_dot_marker_text
 end
 
----@param direction 'above' | 'below'
+---@param direction 'insert_above' | 'insert_below'
 ---@return boolean
 local function insert_new_list_item(direction)
   local list_item_node = is_list_item()
