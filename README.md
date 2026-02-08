@@ -5,7 +5,8 @@ _— Son, what is all this mess you got in here?!_
 _— Leave it as it is, it's my ordered chaos!_
 
 This is a plugin made for facilitating taking notes in markdown inside Neovim
-using the Zettelkasten method leveraging TreeSitter's capabilities.
+taking inspiration from the Zettelkasten method and leveraging TreeSitter's
+capabilities.
 
 ## What does this thing do?
 - Allow toggling task marks between **DONE** and **PENDING**.
